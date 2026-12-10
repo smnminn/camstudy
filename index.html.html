@@ -1,0 +1,2814 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>4인 캠스 출석부</title>
+  <style>
+    :root {
+      --bg-outer: #ECECEF;
+      --bg-app: #F7F7F8;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F3F4F6;
+      --text-main: #111827;
+      --text-sub: #6B7280;
+      --text-muted: #CBD5E1;
+      --border-hair: #E5E7EB;
+      --border-strong: #111827;
+      --red: #B91C1C;
+      --red-bg: #FEF2F2;
+      --red-border: #FECACA;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      background-color: var(--bg-outer);
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.35;
+    }
+
+    .tnum {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    /* H, M 단위만 숫자보다 1px 작고 font-weight 500 */
+    .unit {
+      font-size: calc(1em - 1px);
+      font-weight: 500;
+      margin-left: 0.5px;
+    }
+
+    /* 아이폰 세로 화면 컨테이너 (375px ~ 430px) */
+    .app-shell {
+      max-width: 430px;
+      width: 100%;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background-color: var(--bg-app);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 18px 40px -20px rgba(17, 24, 39, 0.16);
+    }
+
+    @media (max-width: 430px) {
+      body {
+        background-color: var(--bg-app);
+      }
+      .app-shell {
+        box-shadow: none;
+      }
+    }
+
+    /* 토스트 알림 */
+    #toast-wrap {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 90%;
+      max-width: 390px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .toast-item {
+      background: var(--text-main);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 8px;
+      text-align: center;
+      box-shadow: 0 8px 20px rgba(17, 24, 39, 0.18);
+      transition: opacity 0.2s ease;
+    }
+
+    /* 탭 공통 */
+    .tab-section {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+    }
+
+    .tab-section.active {
+      display: flex;
+    }
+
+    /* =========================================================
+       탭 1: 출석부 (아이폰 한 화면 완벽 맞춤)
+       ========================================================= */
+    #tab-weekly {
+      padding: 8px 10px calc(56px + env(safe-area-inset-bottom, 0px)) 10px;
+      justify-content: flex-start;
+    }
+
+    .notice-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hair);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 단일 통합 헤더 (일반/캡처 공용) */
+    .unified-header {
+      padding: 10px 11px 8px 11px;
+      border-bottom: 1.5px solid var(--border-strong);
+      background: var(--bg-card);
+    }
+
+    .header-row-1 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .study-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-main);
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dday-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--text-main);
+      color: #FFFFFF;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .dday-badge.is-today {
+      background: var(--red);
+    }
+
+    .header-btns {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .btn-ghost {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-hair);
+      background: #FAFAFA;
+      color: var(--text-main);
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-ghost:active {
+      background: var(--bg-subtle);
+    }
+
+    .btn-capture {
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--text-main);
+      color: #FFFFFF;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-capture:active {
+      opacity: 0.85;
+    }
+
+    .header-row-2 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .week-nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .week-arrow {
+      width: 22px;
+      height: 22px;
+      border: 1px solid var(--border-hair);
+      border-radius: 5px;
+      background: #FAFAFA;
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .week-arrow:active {
+      background: var(--bg-subtle);
+    }
+
+    .week-label-btn {
+      border: none;
+      background: transparent;
+      padding: 0 2px;
+      cursor: pointer;
+      text-align: left;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .week-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .week-range {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-sub);
+    }
+
+    .team-avg-box {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-sub);
+    }
+
+    .team-avg-val {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    /* 출석부 테이블 */
+    .att-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      text-align: center;
+    }
+
+    .att-table th,
+    .att-table td {
+      border-right: 1px solid var(--border-hair);
+      border-bottom: 1px solid var(--border-hair);
+      vertical-align: middle;
+    }
+
+    .att-table th:last-child,
+    .att-table td:last-child {
+      border-right: none;
+    }
+
+    .att-table thead tr {
+      background: #FAFAFA;
+      border-bottom: 1.5px solid var(--border-strong);
+    }
+
+    .att-table thead th {
+      border-bottom: none;
+      height: 32px;
+      padding: 0 2px;
+    }
+
+    .th-day {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    .th-member {
+      font-size: 17px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .att-table tbody td {
+      height: 41px;
+      padding: 2px;
+      cursor: pointer;
+      transition: background-color 0.1s ease;
+    }
+
+    .att-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .att-table tbody tr.today-row {
+      background-color: #FAFAFA;
+    }
+
+    .att-table tbody td:active {
+      background-color: var(--bg-subtle);
+    }
+
+    .day-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      line-height: 1.15;
+    }
+
+    .day-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .day-name.red {
+      color: var(--red);
+    }
+
+    .day-name.sat {
+      color: #4B5563;
+    }
+
+    .today-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--text-main);
+      display: inline-block;
+    }
+
+    .day-date {
+      font-size: 9.5px;
+      font-weight: 500;
+      color: var(--text-sub);
+      white-space: nowrap;
+    }
+
+    .day-date.red {
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    .day-date.milestone {
+      font-size: 9.5px;
+      font-weight: 800;
+      color: var(--text-main);
+      letter-spacing: -0.04em;
+      white-space: nowrap;
+    }
+
+    .day-date.milestone.red {
+      color: var(--red);
+    }
+
+    .cell-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      line-height: 1.15;
+    }
+
+    .cell-empty {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .cell-time {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: -0.02em;
+    }
+
+    .cell-penalty-bg {
+      background-color: var(--red-bg) !important;
+    }
+
+    .tag-red {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--red);
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+    }
+
+    .tag-mono {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-subtle);
+      color: #4B5563;
+      font-size: 9.5px;
+      font-weight: 600;
+    }
+
+    .tag-outline {
+      display: inline-block;
+      padding: 1px 4px;
+      border-radius: 4px;
+      border: 1px solid var(--border-hair);
+      color: #4B5563;
+      font-size: 9px;
+      font-weight: 600;
+    }
+
+    .tag-sub {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    /* 하단 요약 3행 */
+    .att-table tfoot {
+      border-top: 1.5px solid var(--border-strong);
+      background: var(--bg-card);
+    }
+
+    .att-table tfoot tr:last-child td {
+      border-bottom: none;
+    }
+
+    .foot-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-sub);
+      background: #FAFAFA;
+      padding: 5px 2px;
+    }
+
+    .foot-label.strong {
+      color: var(--text-main);
+    }
+
+    .foot-total-cell {
+      position: relative;
+      padding: 7px 2px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: #FAFAFA;
+    }
+
+    .foot-total-cell.rank-first {
+      padding: 4px 2px;
+      background: var(--bg-subtle);
+      font-weight: 800;
+    }
+
+    .rank-first-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      line-height: 1.15;
+    }
+
+    .rank-first-val {
+      display: block;
+      text-align: center;
+    }
+
+    .rank-first-sub {
+      display: block;
+      font-size: 8.5px;
+      font-weight: 700;
+      color: var(--text-sub);
+      letter-spacing: 0.03em;
+      line-height: 1;
+      text-align: center;
+    }
+
+    .foot-rest-cell {
+      padding: 5px 2px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #4B5563;
+    }
+
+    .foot-rest-cell.over {
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    .foot-penalty-cell {
+      padding: 5px 2px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    .foot-penalty-cell.warn-pen {
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    .foot-penalty-cell.danger {
+      background: var(--red-bg);
+      color: var(--red);
+      font-weight: 800;
+    }
+
+    .card-footer-bar {
+      padding: 5px 10px;
+      background: #FAFAFA;
+      border-top: 1px solid var(--border-hair);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9.5px;
+      color: var(--text-sub);
+    }
+
+    /* =========================================================
+       캡처 모드 (순백 에디토리얼 공지 카드)
+       ========================================================= */
+    body.capture-mode {
+      background-color: #FFFFFF;
+    }
+
+    body.capture-mode .app-shell {
+      background-color: #FFFFFF;
+      box-shadow: none;
+      justify-content: center;
+    }
+
+    body.capture-mode #tab-weekly {
+      padding: 14px 12px 54px 12px;
+      justify-content: center;
+    }
+
+    body.capture-mode .no-capture {
+      display: none !important;
+    }
+
+    body.capture-mode .capture-only {
+      display: inline !important;
+    }
+
+    body.capture-mode .att-table th,
+    body.capture-mode .att-table td,
+    body.capture-mode .dday-badge,
+    body.capture-mode .week-label-btn {
+      cursor: default;
+    }
+
+    #capture-exit-bar {
+      display: none;
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+    }
+
+    body.capture-mode #capture-exit-bar {
+      display: block;
+    }
+
+    .btn-exit-capture {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hair);
+      background: rgba(243, 244, 246, 0.94);
+      color: var(--text-sub);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(17, 24, 39, 0.08);
+    }
+
+    .capture-only {
+      display: none;
+    }
+
+    /* =========================================================
+       탭 2, 3, 4 공통 스크롤 컨테이너
+       ========================================================= */
+    .scroll-tab {
+      padding: 12px 12px calc(68px + env(safe-area-inset-bottom, 0px)) 12px;
+      gap: 10px;
+      overflow-y: auto;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hair);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border-hair);
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    /* 월간 관리 탭 */
+    .month-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-card);
+      border: 1px solid var(--border-hair);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+
+    .month-title-btn {
+      border: none;
+      background: transparent;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .m-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hair);
+      border-radius: 10px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .m-card.danger {
+      border-color: var(--red);
+    }
+
+    .m-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .m-emoji {
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .m-time-wrap {
+      text-align: right;
+    }
+
+    .m-total {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .m-avg {
+      font-size: 10.5px;
+      color: var(--text-sub);
+      margin-top: 1px;
+    }
+
+    .gauge-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      margin-bottom: 5px;
+    }
+
+    .gauge-steps {
+      display: flex;
+      gap: 4px;
+    }
+
+    .gauge-step {
+      flex: 1;
+      height: 6px;
+      border-radius: 2px;
+      background: var(--border-hair);
+    }
+
+    .gauge-step.filled {
+      background: var(--red);
+    }
+
+    .m-breakdown {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 10.5px;
+      color: var(--text-sub);
+      margin-top: 5px;
+    }
+
+    .m-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 9px;
+      border-top: 1px solid var(--bg-subtle);
+    }
+
+    .m-stat-pill {
+      background: #FAFAFA;
+      border: 1px solid var(--border-hair);
+      border-radius: 7px;
+      padding: 6px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+    }
+
+    .mini-btn-group {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .mini-btn {
+      width: 20px;
+      height: 20px;
+      border: 1px solid #D1D5DB;
+      border-radius: 4px;
+      background: #FFFFFF;
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .log-list {
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .log-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--bg-subtle);
+      font-size: 11.5px;
+    }
+
+    .log-row:last-child {
+      border-bottom: none;
+    }
+
+    /* 규칙 탭 */
+    .rule-section {
+      margin-bottom: 16px;
+    }
+
+    .rule-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .rule-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      border-bottom: 1.5px solid var(--border-strong);
+    }
+
+    .rule-num {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-sub);
+      border: 1px solid #D1D5DB;
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+
+    .rule-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .rule-row {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--bg-subtle);
+      font-size: 12px;
+    }
+
+    .rule-row:last-child {
+      border-bottom: none;
+    }
+
+    .rule-key {
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    .rule-val {
+      color: var(--text-main);
+    }
+
+    .rule-sub {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+
+    .rule-note-box {
+      margin-top: 14px;
+      padding: 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: #FAFAFA;
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: var(--text-main);
+    }
+
+    /* 관리 탭 */
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #D1D5DB;
+      border-radius: 7px;
+      background: #FAFAFA;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .text-input:focus {
+      background: #FFFFFF;
+      border-color: var(--border-strong);
+    }
+
+    .emoji-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .emoji-field {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .emoji-field span {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    .emoji-input {
+      width: 100%;
+      text-align: center;
+      padding: 8px 4px;
+      border: 1px solid #D1D5DB;
+      border-radius: 7px;
+      background: #FAFAFA;
+      font-size: 20px;
+      outline: none;
+    }
+
+    .emoji-input:focus {
+      background: #FFFFFF;
+      border-color: var(--border-strong);
+    }
+
+    .btn-primary {
+      padding: 9px 14px;
+      border: none;
+      border-radius: 7px;
+      background: var(--text-main);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-outline {
+      padding: 9px 12px;
+      border: 1px solid #D1D5DB;
+      border-radius: 7px;
+      background: #FFFFFF;
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      display: block;
+      width: 100%;
+    }
+
+    .btn-danger {
+      padding: 9px 12px;
+      border: 1px solid var(--red-border);
+      border-radius: 7px;
+      background: var(--red-bg);
+      color: var(--red);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    .btn-danger.confirming {
+      background: var(--red);
+      border-color: var(--red);
+      color: #FFFFFF;
+    }
+
+    /* 하단 탭바 */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 430px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border-hair);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      z-index: 40;
+    }
+
+    .bottom-nav-inner {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      height: 48px;
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #9CA3AF;
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      color: var(--text-main);
+      font-weight: 800;
+    }
+
+    .nav-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: transparent;
+    }
+
+    .nav-btn.active .nav-dot {
+      background: var(--text-main);
+    }
+
+    /* =========================================================
+       바텀시트 입력 모달
+       ========================================================= */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.42);
+      z-index: 80;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .sheet-backdrop.open {
+      display: flex;
+    }
+
+    .sheet-panel {
+      width: 100%;
+      max-width: 430px;
+      background: #FFFFFF;
+      border-radius: 16px 16px 0 0;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      overflow: hidden;
+      animation: sheetUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes sheetUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .sheet-header {
+      padding: 10px 16px 12px 16px;
+      border-bottom: 1px solid var(--border-hair);
+    }
+
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border-hair);
+      margin: 0 auto 10px auto;
+    }
+
+    .sheet-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sheet-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .sheet-sub {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+
+    .sheet-close {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .sheet-body {
+      padding: 14px 16px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 78dvh;
+      overflow-y: auto;
+    }
+
+    .field-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #4B5563;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .time-inputs-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stepper-box {
+      display: flex;
+      align-items: center;
+      border: 1px solid #D1D5DB;
+      border-radius: 8px;
+      background: #FAFAFA;
+      overflow: hidden;
+    }
+
+    .stepper-btn {
+      width: 36px;
+      height: 40px;
+      border: none;
+      background: transparent;
+      font-size: 16px;
+      font-weight: 700;
+      color: #4B5563;
+      cursor: pointer;
+    }
+
+    .stepper-btn:active {
+      background: var(--bg-subtle);
+    }
+
+    .stepper-val-wrap {
+      flex: 1;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .stepper-input {
+      width: 40px;
+      border: none;
+      background: transparent;
+      text-align: center;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .quick-btn {
+      padding: 7px 4px;
+      border: 1px solid var(--border-hair);
+      border-radius: 6px;
+      background: #FFFFFF;
+      color: var(--text-main);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .quick-btn.subtle {
+      background: var(--bg-subtle);
+    }
+
+    .quick-btn.muted {
+      color: var(--text-sub);
+      font-weight: 600;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .st-chip {
+      padding: 8px 10px;
+      border: 1px solid var(--border-hair);
+      border-radius: 8px;
+      background: #FFFFFF;
+      color: #374151;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .st-chip.red-type {
+      color: var(--red);
+    }
+
+    .st-chip.selected {
+      border-color: var(--border-strong);
+      background: var(--text-main);
+      color: #FFFFFF;
+      font-weight: 700;
+    }
+
+    .st-chip.red-type.selected {
+      border-color: var(--red);
+      background: var(--red-bg);
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    .pen-chip-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .pen-chip {
+      padding: 8px 6px;
+      border: 1px solid var(--border-hair);
+      border-radius: 8px;
+      background: #FFFFFF;
+      color: #374151;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      line-height: 1.2;
+    }
+
+    .pen-chip.selected {
+      border-color: var(--red);
+      background: var(--red-bg);
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    .pen-chip.disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    .hint-box {
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.4;
+      background: #FAFAFA;
+      border: 1px solid var(--border-hair);
+      color: #4B5563;
+    }
+
+    .hint-box.red {
+      background: var(--red-bg);
+      border-color: var(--red-border);
+      color: var(--red);
+      font-weight: 600;
+    }
+
+    .sheet-actions {
+      display: flex;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    .btn-del {
+      padding: 10px 14px;
+      border: 1px solid var(--border-hair);
+      border-radius: 8px;
+      background: #FFFFFF;
+      color: var(--red);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-save {
+      flex: 1;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      background: var(--text-main);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 토스트 알림 -->
+  <div id="toast-wrap" class="no-capture"></div>
+
+  <!-- 메인 앱 쉘 -->
+  <div class="app-shell">
+
+    <!-- =========================================================
+         탭 1: 출석부 (아이폰 한 화면 완벽 맞춤 + 단일 통합 헤더)
+         ========================================================= -->
+    <section id="tab-weekly" class="tab-section active">
+      <div class="notice-card">
+        <!-- 단일 통합 헤더 -->
+        <header class="unified-header">
+          <div class="header-row-1">
+            <div class="title-group">
+              <h1 id="study-title-text" class="study-title">4인 캠스 출석부</h1>
+              <span id="dday-badge" class="dday-badge tnum" onclick="onDDayClick()">D-106</span>
+            </div>
+            <div class="header-btns no-capture">
+              <button type="button" class="btn-ghost" onclick="copyWeeklySummary()">주간 복사</button>
+              <button type="button" class="btn-capture" onclick="toggleCaptureMode()">캡처</button>
+            </div>
+          </div>
+          <div class="header-row-2">
+            <div class="week-nav">
+              <button type="button" class="week-arrow no-capture" onclick="changeWeek(-1)" aria-label="이전 주">‹</button>
+              <button type="button" class="week-label-btn" onclick="goToCurrentWeek()">
+                <span id="week-title" class="week-title tnum">12월 2주차</span>
+                <span id="week-range" class="week-range tnum">(12/07~12/13)</span>
+              </button>
+              <button type="button" class="week-arrow no-capture" onclick="changeWeek(1)" aria-label="다음 주">›</button>
+            </div>
+            <div class="team-avg-box">
+              <span>팀 평균</span>
+              <span id="team-avg-val" class="team-avg-val tnum">0.0<span class="unit">H</span></span>
+            </div>
+          </div>
+        </header>
+
+        <!-- 출석부 테이블 -->
+        <table class="att-table">
+          <colgroup>
+            <col style="width: 52px;" />
+            <col />
+            <col />
+            <col />
+            <col />
+          </colgroup>
+          <thead>
+            <tr id="att-thead-row"></tr>
+          </thead>
+          <tbody id="att-tbody"></tbody>
+          <tfoot id="att-tfoot"></tfoot>
+        </table>
+
+        <!-- 카드 하단 안내 -->
+        <div class="card-footer-bar">
+          <span class="no-capture">날짜 탭: 공휴일 · 셀 탭: 입력</span>
+          <span class="capture-only">평일 10H · 주말·공휴일 8H · 월 5점 강퇴</span>
+          <span class="tnum" style="font-weight: 600; color: #4B5563;">주 7일 07:30–23:00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         탭 2: 월간·벌점
+         ========================================================= -->
+    <section id="tab-monthly" class="tab-section scroll-tab">
+      <div class="month-bar">
+        <button type="button" class="week-arrow" onclick="changeMonth(-1)">‹</button>
+        <button type="button" id="month-title-btn" class="month-title-btn tnum" onclick="goToCurrentMonth()">2026년 12월</button>
+        <button type="button" class="week-arrow" onclick="changeMonth(1)">›</button>
+      </div>
+
+      <div id="monthly-cards" style="display: flex; flex-direction: column; gap: 10px;"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">월간 벌점 · 휴무 상세 내역</span>
+          <span id="monthly-log-count" class="tnum" style="font-size: 11px; font-weight: 700; color: var(--text-sub);">0건</span>
+        </div>
+        <div id="monthly-log-list" class="log-list"></div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         탭 3: 규칙 공지
+         ========================================================= -->
+    <section id="tab-rules" class="tab-section scroll-tab">
+      <div class="card">
+        <div style="border-bottom: 2px solid var(--border-strong); padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end;">
+          <div>
+            <h2 style="font-size: 17px; font-weight: 900; letter-spacing: -0.02em;">4인 캠스 공지</h2>
+            <p style="font-size: 11px; color: var(--text-sub); margin-top: 2px;">스터디 운영 및 출석·벌점 기준</p>
+          </div>
+          <span style="font-size: 10px; font-weight: 700; color: var(--text-sub);">07:30 – 23:00</span>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-head"><span class="rule-num">01</span><span class="rule-title">기본 세팅</span></div>
+          <div class="rule-row"><span class="rule-key">화각</span><div class="rule-val">외장캠 필수, 멀리서 <b>양손 보이게</b></div></div>
+          <div class="rule-row"><span class="rule-key">스티커</span><div class="rule-val">구루미 스티커 금지</div></div>
+          <div class="rule-row"><span class="rule-key">닉네임</span><div class="rule-val">이모지 + 전자기기 사용 목적</div></div>
+          <div class="rule-row"><span class="rule-key">운영</span><div class="rule-val">주 7일 · 7:30 ~ 23:00</div></div>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-head"><span class="rule-num">02</span><span class="rule-title">출석</span></div>
+          <div class="rule-row"><span class="rule-key">방법</span><div class="rule-val">구루미 출석 버튼 누르기</div></div>
+          <div class="rule-row"><span class="rule-key">평일</span><div class="rule-val"><b>7:30 ~ 8:00</b> 출석 필수</div></div>
+          <div class="rule-row"><span class="rule-key">주말·공휴일</span><div class="rule-val">오전 출석<div class="rule-sub">8H 인증 시 지각 벌점 없음</div></div></div>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-head"><span class="rule-num">03</span><span class="rule-title">공부 시간</span></div>
+          <div class="rule-row"><span class="rule-key">평일</span><div class="rule-val"><b>8 ~ 21시 필수 동접</b><div class="rule-sub">10H 채우면 21시에 퇴근 가능</div></div></div>
+          <div class="rule-row"><span class="rule-key">주말·공휴일</span><div class="rule-val"><b>8H 이상</b> 공부 인증<div class="rule-sub">주말 중 하루 이상 필참</div></div></div>
+          <div class="rule-row"><span class="rule-key">마감 인증</span><div class="rule-val">당일 댓글로 구루미 타이머 사진 + 간단한 스몰톡 응원 댓 아무말 등등~<div class="rule-sub">시간 엄수!</div></div></div>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-head"><span class="rule-num">04</span><span class="rule-title">벌점</span></div>
+          <div class="rule-row"><span class="rule-key">지각</span><div class="rule-val" style="color: var(--red); font-weight: 800;">-1점</div></div>
+          <div class="rule-row"><span class="rule-key">시간 미달</span><div class="rule-val" style="color: var(--red); font-weight: 800;">-1점<div class="rule-sub">당일 미인증도 시간 미달 (-1점)</div></div></div>
+          <div class="rule-row"><span class="rule-key">누적</span><div class="rule-val">월 <b style="color: var(--red);">5점</b> 강퇴</div></div>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-head"><span class="rule-num">05</span><span class="rule-title">강퇴</span></div>
+          <div class="rule-row"><span class="rule-key">타이머 꼼수</span><div class="rule-val">공부 안 할 때 타이머 ON<div class="rule-sub">1회 경고 → 2회 강퇴</div></div></div>
+          <div class="rule-row"><span class="rule-key">무단결석</span><div class="rule-val">당일까지 달주에게 댓글 없으면 <b style="color: var(--red);">익일 강퇴</b></div></div>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-head"><span class="rule-num">06</span><span class="rule-title">휴무</span></div>
+          <div class="rule-row"><span class="rule-key">횟수</span><div class="rule-val">주 1회 (또는 반휴 2회) + 월 2회 특휴</div></div>
+          <div class="rule-row"><span class="rule-key">알림</span><div class="rule-val">되도록 <b>8시 전</b> 댓글로</div></div>
+          <div class="rule-row"><span class="rule-key">병휴·모고</span><div class="rule-val">인증 시 차감 없음, 무리하지 말기!</div></div>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-head"><span class="rule-num">07</span><span class="rule-title">자리 비움</span></div>
+          <div class="rule-row"><span class="rule-key">표기</span><div class="rule-val">상메에 시간 적기<div class="rule-sub">ex) ㅈㅅ 12:30 / 밥 13:00</div></div></div>
+          <div class="rule-row"><span class="rule-key">제한</span><div class="rule-val">잠시, 화장실 <b>5분</b> · 휴식 <b>30분</b> · 식사 <b>100분</b></div></div>
+          <div class="rule-row"><span class="rule-key">초과 시</span><div class="rule-val">상메에 간단한 사과<div class="rule-sub">(벌점은 없으나 약간의 벌칙입니다ㅎ)</div></div></div>
+          <div class="rule-row"><span class="rule-key">기타 사유</span><div class="rule-val">복귀 시간 적기<div class="rule-sub">예) 약국 11:30 ~ 12:30</div></div></div>
+          <div class="rule-row"><span class="rule-key">퇴장</span><div class="rule-val">휴식·밥시간 방 퇴장 금지<div class="rule-sub">퇴장 시 채팅창에 인사하기~👋</div></div></div>
+        </div>
+
+        <div class="rule-note-box">
+          * 3달 정도 남았으니 벌점 스트레스 없이 각자 알아서 빡공해주시리라는 믿음으로 지각, 인증 외 벌점 없이 설정했으나 혹시 학습 분위기가 저하된다는 의견이 있다면 차후 강화하겠습니다!!!!<br /><br />
+          <b>* 전우애를 갖고 으쌰으쌰 힘든 시기 빡세게 이겨내고 싶습니다!!!!! 짧은 시간이지만 찐한 유대감 나눠봐요 🔥🔥🔥🔥🔥</b>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         탭 4: 관리
+         ========================================================= -->
+    <section id="tab-manage" class="tab-section scroll-tab">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">스터디 제목</span>
+        </div>
+        <div class="input-row">
+          <input id="manage-title-input" type="text" class="text-input" placeholder="예: 4인 캠스 출석부" />
+          <button type="button" class="btn-primary" onclick="saveStudyTitle()">저장</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">시험일 (D-Day 기준)</span>
+          <span id="manage-dday-preview" class="dday-badge tnum">D-106</span>
+        </div>
+        <div class="input-row">
+          <input id="manage-exam-date" type="date" class="text-input tnum" />
+          <button type="button" class="btn-primary" onclick="saveExamDate()">저장</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">스터디원 이모지 (4인)</span>
+          <button type="button" class="btn-primary" style="padding: 5px 10px; font-size: 11px;" onclick="saveMemberEmojis()">저장</button>
+        </div>
+        <div id="manage-emoji-grid" class="emoji-grid"></div>
+      </div>
+
+      <div class="card" style="display: flex; flex-direction: column; gap: 8px;">
+        <div class="card-header" style="margin-bottom: 2px;">
+          <span class="card-title">데이터 백업 및 테스트</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <button type="button" class="btn-outline" onclick="exportData()">JSON 백업</button>
+          <label class="btn-outline">
+            JSON 복원
+            <input type="file" accept=".json" style="display: none;" onchange="importData(event)" />
+          </label>
+        </div>
+        <button type="button" class="btn-outline" onclick="fillSampleWeek()">이번 주 예시 데이터 채우기</button>
+        <button type="button" id="btn-reset-all" class="btn-danger" onclick="handleResetAll()">전체 초기화</button>
+      </div>
+    </section>
+
+    <!-- 하단 4탭 바 (캡처 모드에서는 숨김) -->
+    <nav class="bottom-nav no-capture">
+      <div class="bottom-nav-inner">
+        <button type="button" id="nav-weekly" class="nav-btn active" onclick="switchTab('weekly')">
+          <span>출석부</span>
+          <span class="nav-dot"></span>
+        </button>
+        <button type="button" id="nav-monthly" class="nav-btn" onclick="switchTab('monthly')">
+          <span>월간·벌점</span>
+          <span class="nav-dot"></span>
+        </button>
+        <button type="button" id="nav-rules" class="nav-btn" onclick="switchTab('rules')">
+          <span>규칙</span>
+          <span class="nav-dot"></span>
+        </button>
+        <button type="button" id="nav-manage" class="nav-btn" onclick="switchTab('manage')">
+          <span>관리</span>
+          <span class="nav-dot"></span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- 캡처 모드 종료 플로팅 버튼 -->
+  <div id="capture-exit-bar">
+    <button type="button" class="btn-exit-capture" onclick="toggleCaptureMode()">캡처 모드 종료</button>
+  </div>
+
+  <!-- =========================================================
+       바텀시트 기록 입력 모달 (벌점 복수 선택 지원)
+       ========================================================= -->
+  <div id="entry-sheet" class="sheet-backdrop no-capture" onclick="if(event.target === this) closeEntrySheet()">
+    <div class="sheet-panel">
+      <div class="sheet-header">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head-row">
+          <div>
+            <div id="sheet-title" class="sheet-title">🐶 · 12/07 (월)</div>
+            <div id="sheet-sub" class="sheet-sub">평일 · 목표 10H</div>
+          </div>
+          <button type="button" class="sheet-close" onclick="closeEntrySheet()">✕</button>
+        </div>
+      </div>
+
+      <div class="sheet-body">
+        <div>
+          <span class="field-label">공부 시간</span>
+          <div class="time-inputs-grid">
+            <div class="stepper-box">
+              <button type="button" class="stepper-btn" onclick="stepTime('h', -1)">−</button>
+              <div class="stepper-val-wrap">
+                <input id="in-hours" type="number" min="0" max="24" placeholder="0" class="stepper-input tnum" oninput="updateSheetHint()" />
+                <span class="unit" style="font-size: 12px; color: var(--text-sub); font-weight: 700;">H</span>
+              </div>
+              <button type="button" class="stepper-btn" onclick="stepTime('h', 1)">+</button>
+            </div>
+            <div class="stepper-box">
+              <button type="button" class="stepper-btn" onclick="stepTime('m', -10)">−</button>
+              <div class="stepper-val-wrap">
+                <input id="in-mins" type="number" min="0" max="59" placeholder="0" class="stepper-input tnum" oninput="updateSheetHint()" />
+                <span class="unit" style="font-size: 12px; color: var(--text-sub); font-weight: 700;">M</span>
+              </div>
+              <button type="button" class="stepper-btn" onclick="stepTime('m', 10)">+</button>
+            </div>
+          </div>
+
+          <div class="quick-grid">
+            <button type="button" class="quick-btn" onclick="quickTime(0)">0<span class="unit">H</span></button>
+            <button type="button" class="quick-btn" onclick="quickTime(8)">8<span class="unit">H</span></button>
+            <button type="button" class="quick-btn" onclick="quickTime(9)">9<span class="unit">H</span></button>
+            <button type="button" class="quick-btn" onclick="quickTime(10)">10<span class="unit">H</span></button>
+            <button type="button" class="quick-btn" onclick="quickTime(11)">11<span class="unit">H</span></button>
+            <button type="button" class="quick-btn" onclick="quickTime(12)">12<span class="unit">H</span></button>
+            <button type="button" class="quick-btn subtle" onclick="stepTime('m', 30)">+30<span class="unit">M</span></button>
+            <button type="button" class="quick-btn muted" onclick="resetTimeInputs()">초기화</button>
+          </div>
+        </div>
+
+        <div>
+          <span class="field-label">출석 · 휴무 상태 (단일 선택)</span>
+          <div class="status-grid">
+            <button type="button" class="st-chip" data-st="normal" onclick="pickStatus('normal')">정상</button>
+            <button type="button" class="st-chip" data-st="off" onclick="pickStatus('off')">휴무 (주1회)</button>
+            <button type="button" class="st-chip" data-st="half" onclick="pickStatus('half')">반휴 (0.5회)</button>
+            <button type="button" class="st-chip" data-st="special" onclick="pickStatus('special')">특휴 (월2회)</button>
+            <button type="button" class="st-chip" data-st="sick" onclick="pickStatus('sick')">병휴·모고 (차감없음)</button>
+            <button type="button" class="st-chip red-type" data-st="absent" onclick="pickStatus('absent')">무단결석 (익일 강퇴)</button>
+          </div>
+        </div>
+
+        <div>
+          <span class="field-label">벌점 항목 (복수 선택 가능)</span>
+          <div class="pen-chip-grid">
+            <button type="button" class="pen-chip" data-pen="late" onclick="togglePenaltyItem('late')">
+              <span>지각</span>
+              <span class="tnum" style="font-size: 10px;">-1점</span>
+            </button>
+            <button type="button" class="pen-chip" data-pen="short" onclick="togglePenaltyItem('short')">
+              <span>시간 미달</span>
+              <span class="tnum" style="font-size: 10px;">-1점</span>
+            </button>
+            <button type="button" class="pen-chip" data-pen="unverified" onclick="togglePenaltyItem('unverified')">
+              <span>당일 미인증</span>
+              <span class="tnum" style="font-size: 10px;">-1점</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="sheet-hint" class="hint-box"></div>
+
+        <div class="sheet-actions">
+          <button type="button" class="btn-del" onclick="deleteEntry()">삭제</button>
+          <button type="button" class="btn-save" onclick="saveEntry()">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. 상태 & 스토리지 초기화 (localStorage: camstudy_v6_data)
+    // =========================================================
+    const STORAGE_KEY = 'camstudy_v6_data';
+    const DEFAULT_EXAM_DATE = '2027-03-27';
+    const DEFAULT_MEMBERS = [
+      { id: 'm1', emoji: '🐶' },
+      { id: 'm2', emoji: '🐱' },
+      { id: 'm3', emoji: '🐰' },
+      { id: 'm4', emoji: '🐻' }
+    ];
+
+    // 2026년 성탄절 + 2027년 대한민국 법정 공휴일 (설날 연휴 및 대체공휴일 포함)
+    const BUILTIN_HOLIDAYS = {
+      '2026-12-25': '성탄절',
+      '2027-01-01': '신정',
+      '2027-02-06': '설날 연휴',
+      '2027-02-07': '설날',
+      '2027-02-08': '설날 연휴',
+      '2027-02-09': '설날 대체공휴일',
+      '2027-03-01': '삼일절',
+      '2027-05-05': '어린이날',
+      '2027-05-13': '부처님오신날',
+      '2027-06-06': '현충일',
+      '2027-08-15': '광복절',
+      '2027-09-14': '추석 연휴',
+      '2027-09-15': '추석',
+      '2027-09-16': '추석 연휴',
+      '2027-10-03': '개천절',
+      '2027-10-09': '한글날',
+      '2027-12-25': '성탄절'
+    };
+
+    let currentWeekStart = getMonday(new Date());
+    let currentMonthDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    let currentTab = 'weekly';
+    let isCaptureMode = false;
+    let resetConfirmFlag = false;
+    let editCtx = { dateStr: null, memberId: null, status: 'normal', penalties: [] };
+
+    let appData = loadAppData();
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function normalizeRecord(rec) {
+      if (!rec) return null;
+      const hours = Number(rec.hours) || 0;
+      const minutes = Number(rec.minutes) || 0;
+      let status = rec.status || 'normal';
+      let penalties = Array.isArray(rec.penalties)
+        ? rec.penalties.filter(p => ['late', 'short', 'unverified'].includes(p))
+        : [];
+      if (['late', 'short', 'unverified'].includes(status)) {
+        if (!penalties.includes(status)) penalties.push(status);
+        status = 'normal';
+      }
+      if (['off', 'special', 'sick', 'absent'].includes(status)) {
+        penalties = [];
+      }
+      return { hours, minutes, status, penalties };
+    }
+
+    function loadAppData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('camstudy_v5_data');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.members) && parsed.members.length === 4) {
+            const normRecords = {};
+            if (parsed.records && typeof parsed.records === 'object') {
+              Object.keys(parsed.records).forEach(dStr => {
+                normRecords[dStr] = {};
+                Object.keys(parsed.records[dStr] || {}).forEach(mId => {
+                  const nr = normalizeRecord(parsed.records[dStr][mId]);
+                  if (nr) normRecords[dStr][mId] = nr;
+                });
+              });
+            }
+            return {
+              studyTitle: typeof parsed.studyTitle === 'string' && parsed.studyTitle.trim() ? parsed.studyTitle : '4인 캠스 출석부',
+              examDate: typeof parsed.examDate === 'string' && parsed.examDate ? parsed.examDate : DEFAULT_EXAM_DATE,
+              members: parsed.members.map((m, i) => ({
+                id: m.id || `m${i + 1}`,
+                emoji: (m && m.emoji) ? String(m.emoji) : DEFAULT_MEMBERS[i].emoji
+              })),
+              records: normRecords,
+              holidays: parsed.holidays && typeof parsed.holidays === 'object' ? parsed.holidays : {},
+              timerWarnings: parsed.timerWarnings && typeof parsed.timerWarnings === 'object' ? parsed.timerWarnings : {}
+            };
+          }
+        }
+      } catch (err) {
+        // 손상된 데이터 무시하고 초기화
+      }
+
+      const fresh = {
+        studyTitle: '4인 캠스 출석부',
+        examDate: DEFAULT_EXAM_DATE,
+        members: DEFAULT_MEMBERS.map(m => ({ ...m })),
+        records: {},
+        holidays: {},
+        timerWarnings: {}
+      };
+      populateSampleData(fresh, getMonday(new Date()), true);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+      } catch (e) {}
+      return fresh;
+    }
+
+    function saveAppData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      } catch (e) {
+        showToast('저장에 실패했습니다.');
+      }
+    }
+
+    function populateSampleData(targetData, monday, monToThuOnly) {
+      const dates = getWeekDates(monday);
+      const sample = [
+        // 월
+        [
+          { h: 10, m: 30, st: 'normal', pens: [] },
+          { h: 10, m: 0, st: 'normal', pens: [] },
+          { h: 11, m: 15, st: 'normal', pens: [] },
+          { h: 8, m: 40, st: 'normal', pens: ['late', 'short'] }
+        ],
+        // 화
+        [
+          { h: 11, m: 0, st: 'normal', pens: [] },
+          { h: 9, m: 20, st: 'normal', pens: ['late'] },
+          { h: 11, m: 30, st: 'normal', pens: [] },
+          { h: 10, m: 10, st: 'normal', pens: [] }
+        ],
+        // 수
+        [
+          { h: 10, m: 15, st: 'normal', pens: [] },
+          { h: 10, m: 20, st: 'normal', pens: ['unverified'] },
+          { h: 10, m: 50, st: 'normal', pens: [] },
+          { h: 0, m: 0, st: 'sick', pens: [] }
+        ],
+        // 목
+        [
+          { h: 0, m: 0, st: 'off', pens: [] },
+          { h: 5, m: 30, st: 'half', pens: [] },
+          { h: 11, m: 0, st: 'normal', pens: [] },
+          { h: 10, m: 0, st: 'normal', pens: [] }
+        ],
+        // 금
+        [
+          { h: 10, m: 40, st: 'normal', pens: [] },
+          { h: 10, m: 10, st: 'normal', pens: [] },
+          { h: 10, m: 30, st: 'normal', pens: [] },
+          { h: 10, m: 20, st: 'normal', pens: [] }
+        ],
+        // 토
+        [
+          { h: 8, m: 30, st: 'normal', pens: [] },
+          { h: 8, m: 15, st: 'normal', pens: [] },
+          { h: 9, m: 0, st: 'normal', pens: [] },
+          { h: 0, m: 0, st: 'off', pens: [] }
+        ],
+        // 일
+        [
+          { h: 8, m: 0, st: 'normal', pens: ['late'] },
+          { h: 0, m: 0, st: 'off', pens: [] },
+          { h: 0, m: 0, st: 'off', pens: [] },
+          { h: 8, m: 30, st: 'normal', pens: [] }
+        ]
+      ];
+
+      const limit = monToThuOnly ? 4 : 7;
+      for (let i = 0; i < limit; i++) {
+        const dStr = formatDateStr(dates[i]);
+        if (!targetData.records[dStr]) targetData.records[dStr] = {};
+        targetData.members.forEach((m, mIdx) => {
+          const s = sample[i][mIdx];
+          targetData.records[dStr][m.id] = {
+            hours: s.h,
+            minutes: s.m,
+            status: s.st,
+            penalties: [...s.pens]
+          };
+        });
+      }
+    }
+
+    // =========================================================
+    // 2. 날짜 & 시간 & 규칙 유틸리티
+    // =========================================================
+    function getMonday(dateObj) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const day = d.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return d;
+    }
+
+    function getWeekDates(monday) {
+      const arr = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(monday);
+        d.setDate(monday.getDate() + i);
+        arr.push(d);
+      }
+      return arr;
+    }
+
+    function formatDateStr(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatMonthStr(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatMMDD(d) {
+      return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getDDayInfo(examDateStr) {
+      if (!examDateStr) return { text: 'D-DAY', isToday: true };
+      const parts = examDateStr.split('-').map(Number);
+      if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return { text: 'D-DAY', isToday: true };
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const target = new Date(parts[0], parts[1] - 1, parts[2]);
+      const diff = Math.round((target - today) / 86400000);
+      if (diff > 0) return { text: `D-${diff}`, isToday: false };
+      if (diff === 0) return { text: 'D-DAY', isToday: true };
+      return { text: `D+${Math.abs(diff)}`, isToday: false };
+    }
+
+    // D-100, D-90, ..., D-10, D-DAY 마일스톤 계산
+    function getMilestoneDDay(dateObj, examDateStr) {
+      if (!examDateStr) return null;
+      const parts = examDateStr.split('-').map(Number);
+      if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return null;
+      const rowDate = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const target = new Date(parts[0], parts[1] - 1, parts[2]);
+      const diff = Math.round((target - rowDate) / 86400000);
+      if (diff === 0) return 'D-DAY';
+      if (diff > 0 && diff <= 100 && diff % 10 === 0) return `D-${diff}`;
+      return null;
+    }
+
+    function isPublicHoliday(dateStr) {
+      if (appData.holidays[dateStr] === true) return true;
+      if (appData.holidays[dateStr] === false) return false;
+      return !!BUILTIN_HOLIDAYS[dateStr];
+    }
+
+    function getHolidayName(dateStr) {
+      if (appData.holidays[dateStr] === false) return '';
+      if (BUILTIN_HOLIDAYS[dateStr]) return BUILTIN_HOLIDAYS[dateStr];
+      if (appData.holidays[dateStr] === true) return '공휴일';
+      return '';
+    }
+
+    function isWeekendOrHoliday(dateStr) {
+      if (isPublicHoliday(dateStr)) return true;
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const day = new Date(y, m - 1, d).getDay();
+      return day === 0 || day === 6;
+    }
+
+    function getTotalMinutes(rec) {
+      if (!rec) return 0;
+      return (Number(rec.hours) || 0) * 60 + (Number(rec.minutes) || 0);
+    }
+
+    function formatTimeHtml(totalMins, showZero) {
+      if (!totalMins || totalMins <= 0) {
+        return showZero ? '0<span class="unit">H</span>' : '';
+      }
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      if (m === 0) return `${h}<span class="unit">H</span>`;
+      if (h === 0) return `${m}<span class="unit">M</span>`;
+      return `${h}<span class="unit">H</span> ${m}<span class="unit">M</span>`;
+    }
+
+    function formatTimePlain(totalMins) {
+      if (!totalMins || totalMins <= 0) return '0H';
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      if (m === 0) return `${h}H`;
+      if (h === 0) return `${m}M`;
+      return `${h}H ${m}M`;
+    }
+
+    function getEffectivePenalties(dateStr, rec) {
+      if (!rec) return { active: [], waivedLate: false };
+      const nr = normalizeRecord(rec);
+      const mins = getTotalMinutes(nr);
+      const isHol = isWeekendOrHoliday(dateStr);
+      const active = [];
+      let waivedLate = false;
+
+      if (nr.penalties.includes('late')) {
+        if (isHol && mins >= 480) {
+          waivedLate = true;
+        } else {
+          active.push('late');
+        }
+      }
+      if (nr.penalties.includes('short')) active.push('short');
+      if (nr.penalties.includes('unverified')) active.push('unverified');
+
+      return { active, waivedLate };
+    }
+
+    function getRecordPenalty(dateStr, rec) {
+      return getEffectivePenalties(dateStr, rec).active.length;
+    }
+
+    function getMemberMonthlyStats(memberId, monthStr) {
+      let totalMins = 0;
+      let studyDays = 0;
+      let penalty = 0;
+      let lateCount = 0;
+      let shortCount = 0;
+      let unverifiedCount = 0;
+      let specialCount = 0;
+      let absentCount = 0;
+
+      Object.keys(appData.records).forEach(dStr => {
+        if (!dStr.startsWith(monthStr)) return;
+        const rawRec = appData.records[dStr] && appData.records[dStr][memberId];
+        if (!rawRec) return;
+        const rec = normalizeRecord(rawRec);
+        const mins = getTotalMinutes(rec);
+        if (mins > 0) {
+          totalMins += mins;
+          studyDays++;
+        }
+        const eff = getEffectivePenalties(dStr, rec);
+        penalty += eff.active.length;
+        if (eff.active.includes('late')) lateCount++;
+        if (eff.active.includes('short')) shortCount++;
+        if (eff.active.includes('unverified')) unverifiedCount++;
+        if (rec.status === 'special') specialCount++;
+        if (rec.status === 'absent') absentCount++;
+      });
+
+      const timerWarn = (appData.timerWarnings[monthStr] && appData.timerWarnings[monthStr][memberId]) || 0;
+      return {
+        totalMins,
+        studyDays,
+        avgMins: studyDays > 0 ? Math.round(totalMins / studyDays) : 0,
+        penalty,
+        lateCount,
+        shortCount,
+        unverifiedCount,
+        specialCount,
+        absentCount,
+        timerWarn
+      };
+    }
+
+    function getStatusDisplay(dateStr, rawRec) {
+      const rec = normalizeRecord(rawRec);
+      const eff = getEffectivePenalties(dateStr, rec);
+      const labelsMap = { late: '지각', short: '미달', unverified: '미인증' };
+
+      let statusPart = '';
+      switch (rec.status) {
+        case 'absent':
+          return { penaltyBg: true, html: '<span class="tag-red" style="font-weight:800;">무단결석</span>', plainText: '무단결석' };
+        case 'off':
+          statusPart = '<span class="tag-mono">휴무</span>';
+          break;
+        case 'half':
+          statusPart = '<span class="tag-sub">반휴</span>';
+          break;
+        case 'special':
+          statusPart = '<span class="tag-mono">특휴</span>';
+          break;
+        case 'sick':
+          statusPart = '<span class="tag-outline">병휴·모고</span>';
+          break;
+      }
+
+      let penPart = '';
+      let plainPen = '';
+      if (eff.active.length === 1) {
+        const key = eff.active[0];
+        plainPen = `${labelsMap[key]} -1`;
+        penPart = `<span class="tag-red tnum">${plainPen}</span>`;
+      } else if (eff.active.length === 2) {
+        const joined = eff.active.map(k => labelsMap[k]).join('·');
+        plainPen = `${joined} -2`;
+        penPart = `<span class="tag-red tnum">${plainPen}</span>`;
+      } else if (eff.active.length >= 3) {
+        plainPen = '벌점 -3';
+        penPart = `<span class="tag-red tnum">${plainPen}</span>`;
+      } else if (eff.waivedLate) {
+        plainPen = '지각면제';
+        penPart = '<span class="tag-sub">지각면제</span>';
+      }
+
+      const plainStatusMap = { off: '휴무', half: '반휴', special: '특휴', sick: '병휴·모고' };
+      const plainParts = [];
+      if (plainStatusMap[rec.status]) plainParts.push(plainStatusMap[rec.status]);
+      if (plainPen) plainParts.push(plainPen);
+
+      return {
+        penaltyBg: eff.active.length > 0,
+        html: `${statusPart}${penPart}`,
+        plainText: plainParts.join(' · ')
+      };
+    }
+
+    // =========================================================
+    // 3. 탭 전환 & 캡처 모드
+    // =========================================================
+    function switchTab(tabName) {
+      currentTab = tabName;
+      ['weekly', 'monthly', 'rules', 'manage'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          sec.classList.add('active');
+          nav.classList.add('active');
+        } else {
+          sec.classList.remove('active');
+          nav.classList.remove('active');
+        }
+      });
+      if (tabName === 'weekly') renderWeekly();
+      if (tabName === 'monthly') renderMonthly();
+      if (tabName === 'manage') renderManage();
+    }
+
+    function onDDayClick() {
+      if (isCaptureMode) return;
+      switchTab('manage');
+    }
+
+    function toggleCaptureMode() {
+      isCaptureMode = !isCaptureMode;
+      if (isCaptureMode) {
+        if (currentTab !== 'weekly') switchTab('weekly');
+        document.body.classList.add('capture-mode');
+      } else {
+        document.body.classList.remove('capture-mode');
+      }
+      renderWeekly();
+    }
+
+    // =========================================================
+    // 4. 탭 1: 출석부 렌더링
+    // =========================================================
+    function changeWeek(delta) {
+      if (isCaptureMode) return;
+      currentWeekStart.setDate(currentWeekStart.getDate() + delta * 7);
+      renderWeekly();
+    }
+
+    function goToCurrentWeek() {
+      if (isCaptureMode) return;
+      currentWeekStart = getMonday(new Date());
+      renderWeekly();
+    }
+
+    function toggleHoliday(dateStr) {
+      if (isCaptureMode) return;
+      const currentlyHol = isPublicHoliday(dateStr);
+      if (currentlyHol) {
+        if (BUILTIN_HOLIDAYS[dateStr]) {
+          appData.holidays[dateStr] = false;
+        } else {
+          delete appData.holidays[dateStr];
+        }
+        showToast(`${dateStr.slice(5)} 공휴일 해제`);
+      } else {
+        if (BUILTIN_HOLIDAYS[dateStr]) {
+          delete appData.holidays[dateStr];
+        } else {
+          appData.holidays[dateStr] = true;
+        }
+        const hName = getHolidayName(dateStr);
+        showToast(`${dateStr.slice(5)} ${hName || '공휴일'} 지정 (8H 기준)`);
+      }
+      saveAppData();
+      renderWeekly();
+    }
+
+    function renderWeekly() {
+      const weekDates = getWeekDates(currentWeekStart);
+      const thu = weekDates[3];
+      const targetMonthStr = formatMonthStr(thu);
+      const weekOfMonth = Math.ceil(thu.getDate() / 7);
+      const todayStr = formatDateStr(new Date());
+      const ddayInfo = getDDayInfo(appData.examDate);
+
+      document.getElementById('study-title-text').textContent = appData.studyTitle;
+      const ddayBadge = document.getElementById('dday-badge');
+      ddayBadge.textContent = ddayInfo.text;
+      ddayBadge.classList.toggle('is-today', ddayInfo.isToday);
+
+      document.getElementById('week-title').textContent = `${thu.getMonth() + 1}월 ${weekOfMonth}주차`;
+      document.getElementById('week-range').textContent = `(${formatMMDD(weekDates[0])}~${formatMMDD(weekDates[6])})`;
+
+      const summaries = appData.members.map(m => {
+        let weekMins = 0;
+        let weekRest = 0;
+        weekDates.forEach(d => {
+          const rec = appData.records[formatDateStr(d)] && appData.records[formatDateStr(d)][m.id];
+          if (!rec) return;
+          const nr = normalizeRecord(rec);
+          weekMins += getTotalMinutes(nr);
+          if (nr.status === 'off') weekRest += 1;
+          if (nr.status === 'half') weekRest += 0.5;
+        });
+        const mStats = getMemberMonthlyStats(m.id, targetMonthStr);
+        return {
+          id: m.id,
+          weekMins,
+          weekRest,
+          monthPenalty: mStats.penalty
+        };
+      });
+
+      const maxMins = Math.max(...summaries.map(s => s.weekMins));
+      const totalTeamMins = summaries.reduce((acc, s) => acc + s.weekMins, 0);
+      const avgHours = (totalTeamMins / 4 / 60).toFixed(1);
+      document.getElementById('team-avg-val').innerHTML = `${avgHours}<span class="unit">H</span>`;
+
+      // 1) THEAD (이모지 전용)
+      let headHtml = '<th class="th-day">날짜</th>';
+      appData.members.forEach(m => {
+        headHtml += `<th class="th-member" onclick="${isCaptureMode ? '' : "switchTab('manage')"}">${escapeHtml(m.emoji)}</th>`;
+      });
+      document.getElementById('att-thead-row').innerHTML = headHtml;
+
+      // 2) TBODY (월~일 7행: 윗줄 요일 고정, 아랫줄 MM/DD 또는 D-100~D-10/D-DAY 마일스톤)
+      const dayLabels = ['월', '화', '수', '목', '금', '토', '일'];
+      let bodyHtml = '';
+      weekDates.forEach((d, idx) => {
+        const dStr = formatDateStr(d);
+        const isToday = dStr === todayStr && !isCaptureMode;
+        const isSat = idx === 5;
+        const isSun = idx === 6;
+        const isHol = isPublicHoliday(dStr);
+        const holName = getHolidayName(dStr);
+        const milestone = getMilestoneDDay(d, appData.examDate);
+
+        const isRedDay = isSun || isHol;
+        const dayNameClass = isRedDay ? 'red' : (isSat ? 'sat' : '');
+
+        const bottomLabel = milestone || formatMMDD(d);
+        const isBottomRed = isRedDay || milestone === 'D-DAY';
+        const bottomClass = [
+          'day-date tnum',
+          milestone ? 'milestone' : '',
+          isBottomRed ? 'red' : ''
+        ].filter(Boolean).join(' ');
+
+        bodyHtml += `<tr class="${isToday ? 'today-row' : ''}">`;
+        bodyHtml += `
+          <td onclick="toggleHoliday('${dStr}')" title="${holName ? escapeHtml(holName) : formatMMDD(d)}">
+            <div class="day-cell">
+              <span class="day-name ${dayNameClass}">${dayLabels[idx]}${isToday ? '<span class="today-dot"></span>' : ''}</span>
+              <span class="${bottomClass}">${bottomLabel}</span>
+            </div>
+          </td>
+        `;
+
+        appData.members.forEach(m => {
+          const rec = appData.records[dStr] && appData.records[dStr][m.id];
+          if (!rec) {
+            bodyHtml += `
+              <td onclick="${isCaptureMode ? '' : `openEntrySheet('${dStr}', '${m.id}')`}">
+                <span class="cell-empty">${isCaptureMode ? '–' : '+'}</span>
+              </td>
+            `;
+          } else {
+            const mins = getTotalMinutes(rec);
+            const timeHtml = formatTimeHtml(mins, false);
+            const st = getStatusDisplay(dStr, rec);
+            bodyHtml += `
+              <td class="${st.penaltyBg ? 'cell-penalty-bg' : ''}" onclick="${isCaptureMode ? '' : `openEntrySheet('${dStr}', '${m.id}')`}">
+                <div class="cell-inner">
+                  ${timeHtml ? `<span class="cell-time tnum">${timeHtml}</span>` : ''}
+                  ${st.html}
+                </div>
+              </td>
+            `;
+          }
+        });
+        bodyHtml += '</tr>';
+      });
+      document.getElementById('att-tbody').innerHTML = bodyHtml;
+
+      // 3) TFOOT (주 누적 / 주 휴무 / 월 벌점)
+      let footHtml = '';
+
+      footHtml += '<tr><td class="foot-label strong">주 누적</td>';
+      summaries.forEach(s => {
+        const isFirst = maxMins > 0 && s.weekMins === maxMins;
+        if (isFirst) {
+          footHtml += `
+            <td class="foot-total-cell tnum rank-first">
+              <div class="rank-first-wrap">
+                <span class="rank-first-val">${formatTimeHtml(s.weekMins, true)}</span>
+                <span class="rank-first-sub" aria-label="1등">1st</span>
+              </div>
+            </td>
+          `;
+        } else {
+          footHtml += `<td class="foot-total-cell tnum">${formatTimeHtml(s.weekMins, true)}</td>`;
+        }
+      });
+      footHtml += '</tr>';
+
+      footHtml += '<tr><td class="foot-label">주 휴무</td>';
+      summaries.forEach(s => {
+        const over = s.weekRest > 1;
+        footHtml += `<td class="foot-rest-cell tnum ${over ? 'over' : ''}">${s.weekRest}/1</td>`;
+      });
+      footHtml += '</tr>';
+
+      footHtml += '<tr><td class="foot-label">월 벌점</td>';
+      summaries.forEach(s => {
+        let cls = 'foot-penalty-cell tnum';
+        let txt = '0점';
+        if (s.monthPenalty >= 5) {
+          cls += ' danger';
+          txt = `-${s.monthPenalty}점 강퇴`;
+        } else if (s.monthPenalty >= 3) {
+          cls += ' warn-pen';
+          txt = `-${s.monthPenalty}점`;
+        } else if (s.monthPenalty > 0) {
+          txt = `-${s.monthPenalty}점`;
+        }
+        footHtml += `<td class="${cls}">${txt}</td>`;
+      });
+      footHtml += '</tr>';
+
+      document.getElementById('att-tfoot').innerHTML = footHtml;
+    }
+
+    // =========================================================
+    // 5. 바텀시트 입력 모달 (벌점 복수 선택)
+    // =========================================================
+    const NO_PENALTY_STATUSES = ['off', 'special', 'sick', 'absent'];
+
+    function openEntrySheet(dateStr, memberId) {
+      const m = appData.members.find(x => x.id === memberId);
+      const rawRec = (appData.records[dateStr] && appData.records[dateStr][memberId]) || null;
+      const rec = normalizeRecord(rawRec);
+      const isHol = isWeekendOrHoliday(dateStr);
+
+      editCtx = {
+        dateStr,
+        memberId,
+        status: rec ? rec.status : 'normal',
+        penalties: rec ? [...rec.penalties] : []
+      };
+
+      const [y, mo, da] = dateStr.split('-').map(Number);
+      const dayChar = ['일', '월', '화', '수', '목', '금', '토'][new Date(y, mo - 1, da).getDay()];
+      const holName = getHolidayName(dateStr);
+
+      document.getElementById('sheet-title').textContent = `${m.emoji} · ${String(mo).padStart(2, '0')}/${String(da).padStart(2, '0')} (${dayChar})`;
+      document.getElementById('sheet-sub').textContent = isHol
+        ? `주말·공휴일${holName ? ` (${holName})` : ''} · 목표 8H (8H 이상 시 지각 벌점 면제)`
+        : '평일 · 목표 10H (7:30~8:00 출석)';
+
+      document.getElementById('in-hours').value = rec && rec.hours ? rec.hours : '';
+      document.getElementById('in-mins').value = rec && rec.minutes ? rec.minutes : '';
+
+      pickStatus(editCtx.status);
+      document.getElementById('entry-sheet').classList.add('open');
+    }
+
+    function closeEntrySheet() {
+      document.getElementById('entry-sheet').classList.remove('open');
+    }
+
+    function stepTime(unit, delta) {
+      const hEl = document.getElementById('in-hours');
+      const mEl = document.getElementById('in-mins');
+      let h = parseInt(hEl.value, 10) || 0;
+      let m = parseInt(mEl.value, 10) || 0;
+
+      if (unit === 'h') {
+        h = Math.max(0, Math.min(24, h + delta));
+        if (h === 24) m = 0;
+      } else {
+        m += delta;
+        if (m >= 60) {
+          if (h < 24) {
+            h += 1;
+            m -= 60;
+          } else {
+            m = 0;
+          }
+        } else if (m < 0) {
+          if (h > 0) {
+            h -= 1;
+            m += 60;
+          } else {
+            m = 0;
+          }
+        }
+      }
+      hEl.value = h;
+      mEl.value = m;
+      updateSheetHint();
+    }
+
+    function quickTime(h) {
+      document.getElementById('in-hours').value = h;
+      document.getElementById('in-mins').value = 0;
+      updateSheetHint();
+    }
+
+    function resetTimeInputs() {
+      document.getElementById('in-hours').value = '';
+      document.getElementById('in-mins').value = '';
+      updateSheetHint();
+    }
+
+    function pickStatus(st) {
+      editCtx.status = st;
+      const disablePen = NO_PENALTY_STATUSES.includes(st);
+      if (disablePen) {
+        editCtx.penalties = [];
+      }
+
+      document.querySelectorAll('.st-chip').forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.st === st);
+      });
+
+      syncPenaltyChips();
+      updateSheetHint();
+    }
+
+    function togglePenaltyItem(penKey) {
+      if (NO_PENALTY_STATUSES.includes(editCtx.status)) return;
+      const idx = editCtx.penalties.indexOf(penKey);
+      if (idx >= 0) {
+        editCtx.penalties.splice(idx, 1);
+      } else {
+        editCtx.penalties.push(penKey);
+      }
+      const order = ['late', 'short', 'unverified'];
+      editCtx.penalties.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      syncPenaltyChips();
+      updateSheetHint();
+    }
+
+    function syncPenaltyChips() {
+      const disablePen = NO_PENALTY_STATUSES.includes(editCtx.status);
+      document.querySelectorAll('.pen-chip').forEach(btn => {
+        const key = btn.dataset.pen;
+        btn.classList.toggle('disabled', disablePen);
+        btn.classList.toggle('selected', !disablePen && editCtx.penalties.includes(key));
+      });
+    }
+
+    function updateSheetHint() {
+      const box = document.getElementById('sheet-hint');
+      const h = parseInt(document.getElementById('in-hours').value, 10) || 0;
+      const m = parseInt(document.getElementById('in-mins').value, 10) || 0;
+      const mins = h * 60 + m;
+      const isHol = isWeekendOrHoliday(editCtx.dateStr);
+      const st = editCtx.status;
+      const pens = editCtx.penalties;
+
+      box.className = 'hint-box';
+      if (st === 'absent') {
+        box.classList.add('red');
+        box.textContent = '무단결석: 당일까지 달주에게 댓글이 없으면 익일 강퇴 기준입니다.';
+        return;
+      }
+      if (NO_PENALTY_STATUSES.includes(st)) {
+        box.textContent = '휴무·병휴 상태에서는 일반 벌점 항목이 자동 해제됩니다.';
+        return;
+      }
+
+      const waivedLate = pens.includes('late') && isHol && mins >= 480;
+      const activePens = pens.filter(p => !(p === 'late' && waivedLate));
+
+      if (activePens.length > 0) {
+        const names = { late: '지각', short: '시간 미달', unverified: '당일 미인증' };
+        const labelStr = activePens.map(p => names[p]).join(' + ');
+        box.classList.add('red');
+        box.textContent = `선택된 벌점: ${labelStr} (총 -${activePens.length}점)${waivedLate ? ' · 지각은 주말/공휴일 8H 이상으로 면제' : ''}`;
+        return;
+      }
+
+      if (waivedLate) {
+        box.textContent = '주말·공휴일 8H 이상 인증으로 지각 벌점이 자동 면제(0점)됩니다.';
+        return;
+      }
+
+      if (mins > 0) {
+        const target = isHol ? 480 : 600;
+        if (mins < target) {
+          box.textContent = `안내: ${isHol ? '주말·공휴일 8H' : '평일 10H'} 기준 미만입니다. 필요 시 위에서 '시간 미달'을 선택하세요.`;
+          return;
+        }
+      }
+      box.textContent = isHol
+        ? '주말·공휴일은 8H 이상 인증 시 지각 벌점이 면제됩니다. 벌점은 복수 선택 가능합니다.'
+        : '평일 목표 10H · 지각·시간 미달·당일 미인증 벌점은 복수 선택할 수 있습니다.';
+    }
+
+    function saveEntry() {
+      const { dateStr, memberId, status, penalties } = editCtx;
+      const hours = Math.max(0, Math.min(24, parseInt(document.getElementById('in-hours').value, 10) || 0));
+      const minutes = hours === 24 ? 0 : Math.max(0, Math.min(59, parseInt(document.getElementById('in-mins').value, 10) || 0));
+
+      if (!appData.records[dateStr]) appData.records[dateStr] = {};
+      appData.records[dateStr][memberId] = {
+        hours,
+        minutes,
+        status,
+        penalties: NO_PENALTY_STATUSES.includes(status) ? [] : [...penalties]
+      };
+      saveAppData();
+      closeEntrySheet();
+      renderWeekly();
+      showToast('저장되었습니다.');
+    }
+
+    function deleteEntry() {
+      const { dateStr, memberId } = editCtx;
+      if (appData.records[dateStr] && appData.records[dateStr][memberId]) {
+        delete appData.records[dateStr][memberId];
+        saveAppData();
+      }
+      closeEntrySheet();
+      renderWeekly();
+      showToast('기록이 삭제되었습니다.');
+    }
+
+    // =========================================================
+    // 6. 탭 2: 월간·벌점
+    // =========================================================
+    function changeMonth(delta) {
+      currentMonthDate.setMonth(currentMonthDate.getMonth() + delta);
+      renderMonthly();
+    }
+
+    function goToCurrentMonth() {
+      currentMonthDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+      renderMonthly();
+    }
+
+    function adjustTimerWarn(memberId, delta) {
+      const mStr = formatMonthStr(currentMonthDate);
+      if (!appData.timerWarnings[mStr]) appData.timerWarnings[mStr] = {};
+      const curr = appData.timerWarnings[mStr][memberId] || 0;
+      appData.timerWarnings[mStr][memberId] = Math.max(0, Math.min(2, curr + delta));
+      saveAppData();
+      renderMonthly();
+    }
+
+    function renderMonthly() {
+      const mStr = formatMonthStr(currentMonthDate);
+      document.getElementById('month-title-btn').textContent = `${currentMonthDate.getFullYear()}년 ${currentMonthDate.getMonth() + 1}월`;
+
+      const cardsHtml = appData.members.map(m => {
+        const st = getMemberMonthlyStats(m.id, mStr);
+        const isDanger = st.penalty >= 4 || st.timerWarn >= 2;
+
+        let stepsHtml = '';
+        for (let i = 1; i <= 5; i++) {
+          stepsHtml += `<div class="gauge-step ${i <= st.penalty ? 'filled' : ''}"></div>`;
+        }
+
+        const timerLabel = st.timerWarn === 0 ? '0회' : (st.timerWarn === 1 ? '1회 경고' : '2회 강퇴');
+        const timerColor = st.timerWarn > 0 ? 'color: var(--red); font-weight: 700;' : 'color: #4B5563; font-weight: 600;';
+
+        return `
+          <div class="m-card ${isDanger ? 'danger' : ''}">
+            <div class="m-card-top">
+              <span class="m-emoji">${escapeHtml(m.emoji)}</span>
+              <div class="m-time-wrap">
+                <div class="m-total tnum">${formatTimeHtml(st.totalMins, true)}</div>
+                <div class="m-avg tnum">일평균 ${formatTimeHtml(st.avgMins, true)} (${st.studyDays}일)</div>
+              </div>
+            </div>
+
+            <div>
+              <div class="gauge-header">
+                <span style="font-weight: 600; color: #4B5563;">월 누적 벌점</span>
+                <span class="tnum" style="font-weight: 700; color: ${st.penalty >= 3 ? 'var(--red)' : 'var(--text-sub)'};">
+                  ${st.penalty} / 5점${st.penalty >= 5 ? ' · 강퇴' : (st.penalty === 4 ? ' · 주의' : '')}
+                </span>
+              </div>
+              <div class="gauge-steps">${stepsHtml}</div>
+              <div class="m-breakdown tnum">
+                <span>지각 ${st.lateCount}</span>
+                <span>미달 ${st.shortCount}</span>
+                <span>미인증 ${st.unverifiedCount}</span>
+                <span style="${st.absentCount > 0 ? 'color: var(--red); font-weight: 700;' : ''}">무단결석 ${st.absentCount}</span>
+              </div>
+            </div>
+
+            <div class="m-grid-2">
+              <div class="m-stat-pill">
+                <span style="color: var(--text-sub); font-weight: 600;">월 특휴</span>
+                <span class="tnum" style="font-weight: 700; color: ${st.specialCount > 2 ? 'var(--red)' : 'var(--text-main)'};">${st.specialCount} / 2회</span>
+              </div>
+              <div class="m-stat-pill">
+                <span style="${timerColor}">꼼수 ${timerLabel}</span>
+                <div class="mini-btn-group">
+                  <button type="button" class="mini-btn" onclick="adjustTimerWarn('${m.id}', -1)">−</button>
+                  <button type="button" class="mini-btn" onclick="adjustTimerWarn('${m.id}', 1)">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('monthly-cards').innerHTML = cardsHtml;
+
+      const logs = [];
+      Object.keys(appData.records).sort().reverse().forEach(dStr => {
+        if (!dStr.startsWith(mStr)) return;
+        appData.members.forEach(m => {
+          const rawRec = appData.records[dStr] && appData.records[dStr][m.id];
+          if (!rawRec) return;
+          const rec = normalizeRecord(rawRec);
+          if (rec.status !== 'normal' || rec.penalties.length > 0) {
+            logs.push({ dStr, m, rec });
+          }
+        });
+      });
+
+      document.getElementById('monthly-log-count').textContent = `${logs.length}건`;
+      const logEl = document.getElementById('monthly-log-list');
+      if (logs.length === 0) {
+        logEl.innerHTML = '<div style="padding: 18px 0; text-align: center; font-size: 11.5px; color: #9CA3AF;">해당 월의 벌점 및 휴무 내역이 없습니다.</div>';
+      } else {
+        logEl.innerHTML = logs.map(item => {
+          const mins = getTotalMinutes(item.rec);
+          const st = getStatusDisplay(item.dStr, item.rec);
+          return `
+            <div class="log-row">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="tnum" style="color: var(--text-sub); font-size: 11px;">${item.dStr.slice(5).replace('-', '/')}</span>
+                <span style="font-size: 15px; line-height: 1;">${escapeHtml(item.m.emoji)}</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                ${mins > 0 ? `<span class="tnum" style="color: var(--text-sub); font-size: 11px;">${formatTimeHtml(mins, false)}</span>` : ''}
+                <span>${st.html}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // =========================================================
+    // 7. 탭 4: 관리
+    // =========================================================
+    function renderManage() {
+      resetConfirmFlag = false;
+      const resetBtn = document.getElementById('btn-reset-all');
+      if (resetBtn) {
+        resetBtn.textContent = '전체 초기화';
+        resetBtn.classList.remove('confirming');
+      }
+
+      document.getElementById('manage-title-input').value = appData.studyTitle;
+      document.getElementById('manage-exam-date').value = appData.examDate || DEFAULT_EXAM_DATE;
+      document.getElementById('manage-dday-preview').textContent = getDDayInfo(appData.examDate || DEFAULT_EXAM_DATE).text;
+
+      document.getElementById('manage-emoji-grid').innerHTML = appData.members.map((m, i) => `
+        <div class="emoji-field">
+          <span class="tnum">멤버 ${i + 1}</span>
+          <input id="emoji-in-${i}" type="text" value="${escapeHtml(m.emoji)}" class="emoji-input" />
+        </div>
+      `).join('');
+    }
+
+    function saveStudyTitle() {
+      const val = document.getElementById('manage-title-input').value.trim();
+      if (!val) return;
+      appData.studyTitle = val;
+      saveAppData();
+      renderWeekly();
+      showToast('스터디 제목이 저장되었습니다.');
+    }
+
+    function saveExamDate() {
+      const val = document.getElementById('manage-exam-date').value;
+      if (!val) return;
+      appData.examDate = val;
+      saveAppData();
+      renderManage();
+      renderWeekly();
+      showToast(`시험일 저장 (${getDDayInfo(val).text})`);
+    }
+
+    function saveMemberEmojis() {
+      appData.members.forEach((m, i) => {
+        const val = document.getElementById(`emoji-in-${i}`).value.trim();
+        m.emoji = val || DEFAULT_MEMBERS[i].emoji;
+      });
+      saveAppData();
+      renderWeekly();
+      showToast('이모지가 저장되었습니다.');
+    }
+
+    function fillSampleWeek() {
+      populateSampleData(appData, currentWeekStart, false);
+      saveAppData();
+      showToast('이번 주 예시 데이터가 채워졌습니다.');
+      switchTab('weekly');
+    }
+
+    function handleResetAll() {
+      const btn = document.getElementById('btn-reset-all');
+      if (!resetConfirmFlag) {
+        resetConfirmFlag = true;
+        btn.textContent = '한 번 더 누르면 전체 삭제됩니다';
+        btn.classList.add('confirming');
+      } else {
+        appData.records = {};
+        appData.holidays = {};
+        appData.timerWarnings = {};
+        saveAppData();
+        showToast('전체 데이터가 초기화되었습니다.');
+        switchTab('weekly');
+      }
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `4인캠스_백업_${formatDateStr(new Date())}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('JSON 백업 파일이 다운로드되었습니다.');
+    }
+
+    function importData(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed || !Array.isArray(parsed.members) || parsed.members.length !== 4) {
+            throw new Error('invalid');
+          }
+          appData = {
+            studyTitle: parsed.studyTitle || '4인 캠스 출석부',
+            examDate: parsed.examDate || DEFAULT_EXAM_DATE,
+            members: parsed.members.map((m, i) => ({
+              id: m.id || `m${i + 1}`,
+              emoji: m.emoji || DEFAULT_MEMBERS[i].emoji
+            })),
+            records: Object.keys(parsed.records || {}).reduce((acc, dStr) => {
+              acc[dStr] = {};
+              Object.keys(parsed.records[dStr] || {}).forEach(mId => {
+                const nr = normalizeRecord(parsed.records[dStr][mId]);
+                if (nr) acc[dStr][mId] = nr;
+              });
+              return acc;
+            }, {}),
+            holidays: parsed.holidays || {},
+            timerWarnings: parsed.timerWarnings || {}
+          };
+          saveAppData();
+          showToast('백업 파일이 복원되었습니다.');
+          switchTab('weekly');
+        } catch (err) {
+          showToast('올바른 JSON 백업 파일이 아닙니다.');
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================
+    // 8. 주간 정산 텍스트 복사 & 토스트
+    // =========================================================
+    function copyWeeklySummary() {
+      const weekDates = getWeekDates(currentWeekStart);
+      const thu = weekDates[3];
+      const targetMonthStr = formatMonthStr(thu);
+      const weekOfMonth = Math.ceil(thu.getDate() / 7);
+      const header = `[${appData.studyTitle}] ${getDDayInfo(appData.examDate).text} | ${thu.getMonth() + 1}월 ${weekOfMonth}주차 (${formatMMDD(weekDates[0])}~${formatMMDD(weekDates[6])})`;
+
+      const rows = appData.members.map(m => {
+        let weekMins = 0;
+        let weekRest = 0;
+        const weekPenNotes = [];
+        weekDates.forEach(d => {
+          const dStr = formatDateStr(d);
+          const rawRec = appData.records[dStr] && appData.records[dStr][m.id];
+          if (!rawRec) return;
+          const rec = normalizeRecord(rawRec);
+          weekMins += getTotalMinutes(rec);
+          if (rec.status === 'off') weekRest += 1;
+          if (rec.status === 'half') weekRest += 0.5;
+          const stDisp = getStatusDisplay(dStr, rec);
+          if (stDisp.plainText && getRecordPenalty(dStr, rec) > 0) {
+            weekPenNotes.push(`${dStr.slice(5).replace('-', '/')} ${stDisp.plainText}`);
+          }
+        });
+        const mStats = getMemberMonthlyStats(m.id, targetMonthStr);
+        return { emoji: m.emoji, weekMins, weekRest, penalty: mStats.penalty, weekPenNotes };
+      });
+
+      const maxMins = Math.max(...rows.map(r => r.weekMins));
+      const lines = [header, '--------------------------'];
+      rows.forEach(r => {
+        const mark = maxMins > 0 && r.weekMins === maxMins ? ' [1st]' : '';
+        const noteStr = r.weekPenNotes.length > 0 ? ` (${r.weekPenNotes.join(', ')})` : '';
+        lines.push(`${r.emoji} | ${formatTimePlain(r.weekMins)}${mark} | 휴무 ${r.weekRest}/1 | 월벌점 ${r.penalty}점${noteStr}`);
+      });
+      lines.push('--------------------------');
+      lines.push('이번 주도 고생하셨습니다!');
+
+      const ta = document.createElement('textarea');
+      ta.value = lines.join('\n');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('주간 정산 텍스트가 복사되었습니다.');
+      } catch (e) {
+        showToast('복사에 실패했습니다.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showToast(msg) {
+      const wrap = document.getElementById('toast-wrap');
+      const el = document.createElement('div');
+      el.className = 'toast-item';
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 220);
+      }, 1800);
+    }
+
+    // 초기 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      switchTab('weekly');
+    });
+  </script>
+</body>
+</html>
